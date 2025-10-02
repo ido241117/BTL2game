@@ -39,7 +39,8 @@ enum class GameState {
     PLAYING,
     PAUSED,
     GAME_OVER,
-    HIGH_SCORES
+    HIGH_SCORES,
+    POWERUP_SELECTION
 };
 
 enum class Difficulty {
@@ -479,7 +480,7 @@ public:
     float floatOffset;
     
     PowerUp(float x, float y, PowerUpType type) 
-        : x(x), y(y), powerType(type), size(30), lifetime(300), floatOffset(0) {}
+        : x(x), y(y), powerType(type), size(60), lifetime(300), floatOffset(0) {}
     
     void update() {
         lifetime--;
@@ -658,7 +659,7 @@ public:
           isPlayer(isPlayer), shieldActive(false), shieldDuration(0),
           laserActive(false), laserDuration(0), laserY(0) {}
     
-    void update(const bool* keys, const Ball* ball = nullptr, Difficulty difficulty = Difficulty::MEDIUM) {
+    void update(const bool* keys, const Ball* ball = nullptr, Difficulty difficulty = Difficulty::MEDIUM, const std::string& gameMode = "") {
         // Update effects
         for (auto it = effects.begin(); it != effects.end();) {
             it->second--;
@@ -688,22 +689,75 @@ public:
         
         // Player movement
         if (isPlayer && keys) {
-            // Player 1 (right paddle) - Arrow keys only
-            if (x > SCREEN_WIDTH / 2) {
-                if (keys[SDL_SCANCODE_UP] && y > 0) {
-                    y -= speed;
+            if (gameMode == "2_human_vs_computer") {
+                // Player 1 (right paddle, top) - Arrow keys
+                if (x > SCREEN_WIDTH / 2 && y < SCREEN_HEIGHT / 2) {
+                    if (keys[SDL_SCANCODE_UP] && y > 0) {
+                        y -= speed;
+                    }
+                    if (keys[SDL_SCANCODE_DOWN] && y < SCREEN_HEIGHT - height) {
+                        y += speed;
+                    }
                 }
-                if (keys[SDL_SCANCODE_DOWN] && y < SCREEN_HEIGHT - height) {
-                    y += speed;
+                // Player 2 (right paddle, bottom) - W/S keys
+                else if (x > SCREEN_WIDTH / 2 && y > SCREEN_HEIGHT / 2) {
+                    if (keys[SDL_SCANCODE_W] && y > 0) {
+                        y -= speed;
+                    }
+                    if (keys[SDL_SCANCODE_S] && y < SCREEN_HEIGHT - height) {
+                        y += speed;
+                    }
                 }
             }
-            // Player 2 (left paddle) - W/S keys only
-            else {
-                if (keys[SDL_SCANCODE_W] && y > 0) {
-                    y -= speed;
+            else if (gameMode == "vs_human") {
+                // Player 1 (right paddle) - Arrow keys
+                if (x > SCREEN_WIDTH / 2) {
+                    if (keys[SDL_SCANCODE_UP] && y > 0) {
+                        y -= speed;
+                    }
+                    if (keys[SDL_SCANCODE_DOWN] && y < SCREEN_HEIGHT - height) {
+                        y += speed;
+                    }
                 }
-                if (keys[SDL_SCANCODE_S] && y < SCREEN_HEIGHT - height) {
-                    y += speed;
+                // Player 2 (left paddle) - W/S keys
+                else if (x < SCREEN_WIDTH / 2) {
+                    if (keys[SDL_SCANCODE_W] && y > 0) {
+                        y -= speed;
+                    }
+                    if (keys[SDL_SCANCODE_S] && y < SCREEN_HEIGHT - height) {
+                        y += speed;
+                    }
+                }
+            }
+            else if (gameMode == "test_mode") {
+                // Player 1 (right paddle) - Arrow keys
+                if (x > SCREEN_WIDTH / 2) {
+                    if (keys[SDL_SCANCODE_UP] && y > 0) {
+                        y -= speed;
+                    }
+                    if (keys[SDL_SCANCODE_DOWN] && y < SCREEN_HEIGHT - height) {
+                        y += speed;
+                    }
+                }
+                // Player 2 (left paddle) - W/S keys
+                else if (x < SCREEN_WIDTH / 2) {
+                    if (keys[SDL_SCANCODE_W] && y > 0) {
+                        y -= speed;
+                    }
+                    if (keys[SDL_SCANCODE_S] && y < SCREEN_HEIGHT - height) {
+                        y += speed;
+                    }
+                }
+            }
+            else if (gameMode == "vs_computer") {
+                // Only Player 1 (right paddle) - Arrow keys only
+                if (x > SCREEN_WIDTH / 2) {
+                    if (keys[SDL_SCANCODE_UP] && y > 0) {
+                        y -= speed;
+                    }
+                    if (keys[SDL_SCANCODE_DOWN] && y < SCREEN_HEIGHT - height) {
+                        y += speed;
+                    }
                 }
             }
         }
@@ -873,6 +927,7 @@ public:
     void cleanup() {
         if (paddle1) delete paddle1;
         if (paddle2) delete paddle2;
+        if (paddle3) delete paddle3;
         
         if (renderer) SDL_DestroyRenderer(renderer);
         if (window) SDL_DestroyWindow(window);
@@ -888,6 +943,7 @@ private:
     bool running;
     std::string gameMode;
     Difficulty difficulty;
+    PowerUpType selectedPowerUp;
     
     std::vector<Star> stars;
     std::vector<Particle> particles;
@@ -896,6 +952,7 @@ private:
     
     Paddle* paddle1; // Right paddle (Player 1)
     Paddle* paddle2; // Left paddle (Player 2/Computer)
+    Paddle* paddle3; // Third paddle for 2 human vs computer mode
     
     int player1Score;
     int player2Score;
@@ -935,8 +992,58 @@ private:
                     if (event.key.key == SDLK_ESCAPE) {
                         state = GameState::MENU;
                     }
+                } else if (state == GameState::POWERUP_SELECTION) {
+                    handlePowerUpSelectionInput(event.key.key);
                 }
             }
+        }
+    }
+    
+    void handlePowerUpSelectionInput(SDL_Keycode key) {
+        switch (key) {
+            case SDLK_1:
+                selectedPowerUp = PowerUpType::SPEED_BOOST;
+                resetGame();
+                state = GameState::PLAYING;
+                break;
+            case SDLK_2:
+                selectedPowerUp = PowerUpType::PADDLE_GROW;
+                resetGame();
+                state = GameState::PLAYING;
+                break;
+            case SDLK_3:
+                selectedPowerUp = PowerUpType::PADDLE_SHRINK;
+                resetGame();
+                state = GameState::PLAYING;
+                break;
+            case SDLK_4:
+                selectedPowerUp = PowerUpType::MULTI_BALL;
+                resetGame();
+                state = GameState::PLAYING;
+                break;
+            case SDLK_5:
+                selectedPowerUp = PowerUpType::SHIELD;
+                resetGame();
+                state = GameState::PLAYING;
+                break;
+            case SDLK_6:
+                selectedPowerUp = PowerUpType::FREEZE;
+                resetGame();
+                state = GameState::PLAYING;
+                break;
+            case SDLK_7:
+                selectedPowerUp = PowerUpType::LASER;
+                resetGame();
+                state = GameState::PLAYING;
+                break;
+            case SDLK_8:
+                selectedPowerUp = PowerUpType::MAGNET;
+                resetGame();
+                state = GameState::PLAYING;
+                break;
+            case SDLK_ESCAPE:
+                state = GameState::MENU;
+                break;
         }
     }
     
@@ -953,6 +1060,15 @@ private:
                 state = GameState::PLAYING;
                 break;
             case SDLK_3:
+                gameMode = "2_human_vs_computer";
+                resetGame();
+                state = GameState::PLAYING;
+                break;
+            case SDLK_4:
+                gameMode = "test_mode";
+                state = GameState::POWERUP_SELECTION;
+                break;
+            case SDLK_5:
                 state = GameState::HIGH_SCORES;
                 break;
             case SDLK_E:
@@ -1007,13 +1123,21 @@ private:
         }
         
         // Update paddles
-        paddle1->update(keys);
+        paddle1->update(keys, nullptr, difficulty, gameMode);
         
         if (gameMode == "vs_human") {
             // Player 2 controls (W/S keys) - pass the same keys array
-            paddle2->update(keys);
+            paddle2->update(keys, nullptr, difficulty, gameMode);
+        } else if (gameMode == "2_human_vs_computer") {
+            // Player 2 controls (W/S keys) - pass the same keys array
+            paddle2->update(keys, nullptr, difficulty, gameMode);
+            // Computer paddle with hardest difficulty
+            paddle3->update(nullptr, &balls[0], Difficulty::HARD, gameMode);
+        } else if (gameMode == "test_mode") {
+            // Test mode: Player 2 controls (W/S keys)
+            paddle2->update(keys, nullptr, difficulty, gameMode);
         } else {
-            paddle2->update(nullptr, &balls[0], difficulty);
+            paddle2->update(nullptr, &balls[0], difficulty, gameMode);
         }
         
         // Update balls
@@ -1029,20 +1153,41 @@ private:
                 addHitEffect(it->x, it->y);
             }
             
+            // Third paddle collision for 2 human vs computer mode
+            if (paddle3 && it->paddleCollision(paddle3->getRect(), paddle3->getCenterY())) {
+                addHitEffect(it->x, it->y);
+            }
+            
             // Score when ball goes off screen
             if (it->x < 0) {
-                player1Score++;
+                if (gameMode == "2_human_vs_computer") {
+                    // Computer scores when ball goes off left side
+                    player2Score++;
+                } else {
+                    player1Score++;
+                }
                 it = balls.erase(it);
                 addScoreEffect();
                 if (balls.empty()) {
                     balls.push_back(Ball(SCREEN_WIDTH / 2, SCREEN_HEIGHT / 2));
+                    if (gameMode == "2_human_vs_computer") {
+                        balls.push_back(Ball(SCREEN_WIDTH / 2, SCREEN_HEIGHT / 2 + 50));
+                    }
                 }
             } else if (it->x > SCREEN_WIDTH) {
-                player2Score++;
+                if (gameMode == "2_human_vs_computer") {
+                    // Human players score when ball goes off right side
+                    player1Score++;
+                } else {
+                    player2Score++;
+                }
                 it = balls.erase(it);
                 addScoreEffect();
                 if (balls.empty()) {
                     balls.push_back(Ball(SCREEN_WIDTH / 2, SCREEN_HEIGHT / 2));
+                    if (gameMode == "2_human_vs_computer") {
+                        balls.push_back(Ball(SCREEN_WIDTH / 2, SCREEN_HEIGHT / 2 + 50));
+                    }
                 }
             } else {
                 ++it;
@@ -1062,7 +1207,8 @@ private:
     void updatePowerUps() {
         // Spawn new power-ups
         powerUpTimer++;
-        if (powerUpTimer >= powerUpSpawnInterval) {
+        int spawnInterval = (gameMode == "test_mode") ? 60 : powerUpSpawnInterval; // Much faster in test mode
+        if (powerUpTimer >= spawnInterval) {
             spawnPowerUp();
             powerUpTimer = 0;
         }
@@ -1097,7 +1243,15 @@ private:
         
         float x = xDist(gen);
         float y = yDist(gen);
-        PowerUpType type = (PowerUpType)(typeDist(gen) + 1);
+        PowerUpType type;
+        
+        if (gameMode == "test_mode") {
+            // In test mode, only spawn the selected powerup
+            type = selectedPowerUp;
+        } else {
+            // In normal modes, spawn random powerup
+            type = (PowerUpType)(typeDist(gen) + 1);
+        }
         
         powerUps.push_back(PowerUp(x, y, type));
     }
@@ -1165,11 +1319,30 @@ private:
         balls.clear();
         balls.push_back(Ball(SCREEN_WIDTH / 2, SCREEN_HEIGHT / 2));
         
+        // Add second ball for 2 human vs computer mode
+        if (gameMode == "2_human_vs_computer") {
+            balls.push_back(Ball(SCREEN_WIDTH / 2, SCREEN_HEIGHT / 2 + 50));
+        }
+        
         if (paddle1) delete paddle1;
         if (paddle2) delete paddle2;
+        if (paddle3) delete paddle3;
         
-        paddle1 = new Paddle(SCREEN_WIDTH - 45, SCREEN_HEIGHT / 2 - 50, true);
-        paddle2 = new Paddle(30, SCREEN_HEIGHT / 2 - 50, gameMode == "vs_human");
+        if (gameMode == "2_human_vs_computer") {
+            // Two human players on the right side, computer on the left
+            paddle1 = new Paddle(SCREEN_WIDTH - 45, SCREEN_HEIGHT / 2 - 100, true); // Player 1 (top)
+            paddle2 = new Paddle(SCREEN_WIDTH - 45, SCREEN_HEIGHT / 2 + 50, true);  // Player 2 (bottom)
+            paddle3 = new Paddle(30, SCREEN_HEIGHT / 2 - 50, false); // Computer (left side)
+        } else if (gameMode == "test_mode") {
+            // Test mode: Player vs Human
+            paddle1 = new Paddle(SCREEN_WIDTH - 45, SCREEN_HEIGHT / 2 - 50, true);
+            paddle2 = new Paddle(30, SCREEN_HEIGHT / 2 - 50, true);
+            paddle3 = nullptr;
+        } else {
+            paddle1 = new Paddle(SCREEN_WIDTH - 45, SCREEN_HEIGHT / 2 - 50, true);
+            paddle2 = new Paddle(30, SCREEN_HEIGHT / 2 - 50, gameMode == "vs_human");
+            paddle3 = nullptr;
+        }
         
         powerUps.clear();
         particles.clear();
@@ -1212,6 +1385,9 @@ private:
             case GameState::HIGH_SCORES:
                 drawHighScores();
                 break;
+            case GameState::POWERUP_SELECTION:
+                drawPowerUpSelection();
+                break;
         }
         
         SDL_RenderPresent(renderer);
@@ -1253,7 +1429,9 @@ private:
         std::vector<std::pair<std::string, Color>> menuItems = {
             {"1. PLAY VS COMPUTER", CYAN},
             {"2. PLAY VS HUMAN", PURPLE},
-            {"3. HIGH SCORES", GOLD},
+            {"3. 2 HUMAN VS COMPUTER", GREEN},
+            {"4. TEST MODE", ORANGE},
+            {"5. HIGH SCORES", GOLD},
             {"", WHITE}, // Spacer
             {"DIFFICULTY: " + std::to_string((int)difficulty), GREEN},
             {"(PRESS E/M/H TO CHANGE)", WHITE},
@@ -1304,6 +1482,9 @@ private:
         // Draw paddles
         paddle1->draw(renderer);
         paddle2->draw(renderer);
+        if (paddle3) {
+            paddle3->draw(renderer);
+        }
         
         // Draw balls
         for (const auto& ball : balls) {
@@ -1324,17 +1505,35 @@ private:
         std::string score1 = std::to_string(player1Score);
         std::string score2 = std::to_string(player2Score);
         
-        // Draw score backgrounds
-        SDL_SetRenderDrawColor(renderer, CYAN.r, CYAN.g, CYAN.b, 100);
-        SDL_FRect score1Rect = {SCREEN_WIDTH/2 + 20, 40, 50, 40};
-        SDL_RenderFillRect(renderer, &score1Rect);
-        SDL_SetRenderDrawColor(renderer, PINK.r, PINK.g, PINK.b, 100);
-        SDL_FRect score2Rect = {SCREEN_WIDTH/2 - 70, 40, 50, 40};
-        SDL_RenderFillRect(renderer, &score2Rect);
-        
-        // Draw score text
-        drawText(renderer, score1, SCREEN_WIDTH/2 + 35, 50, 3, WHITE);
-        drawText(renderer, score2, SCREEN_WIDTH/2 - 55, 50, 3, WHITE);
+        if (gameMode == "2_human_vs_computer") {
+            // Draw score backgrounds for 2 human vs computer mode
+            SDL_SetRenderDrawColor(renderer, CYAN.r, CYAN.g, CYAN.b, 100);
+            SDL_FRect score1Rect = {SCREEN_WIDTH/2 + 20, 40, 50, 40};
+            SDL_RenderFillRect(renderer, &score1Rect);
+            SDL_SetRenderDrawColor(renderer, PINK.r, PINK.g, PINK.b, 100);
+            SDL_FRect score2Rect = {SCREEN_WIDTH/2 - 70, 40, 50, 40};
+            SDL_RenderFillRect(renderer, &score2Rect);
+            
+            // Draw score text
+            drawText(renderer, score1, SCREEN_WIDTH/2 + 35, 50, 3, WHITE);
+            drawText(renderer, score2, SCREEN_WIDTH/2 - 55, 50, 3, WHITE);
+            
+            // Draw labels
+            drawText(renderer, "HUMANS", SCREEN_WIDTH/2 + 15, 20, 2, CYAN);
+            drawText(renderer, "COMPUTER", SCREEN_WIDTH/2 - 80, 20, 2, PINK);
+        } else {
+            // Draw score backgrounds for other modes
+            SDL_SetRenderDrawColor(renderer, CYAN.r, CYAN.g, CYAN.b, 100);
+            SDL_FRect score1Rect = {SCREEN_WIDTH/2 + 20, 40, 50, 40};
+            SDL_RenderFillRect(renderer, &score1Rect);
+            SDL_SetRenderDrawColor(renderer, PINK.r, PINK.g, PINK.b, 100);
+            SDL_FRect score2Rect = {SCREEN_WIDTH/2 - 70, 40, 50, 40};
+            SDL_RenderFillRect(renderer, &score2Rect);
+            
+            // Draw score text
+            drawText(renderer, score1, SCREEN_WIDTH/2 + 35, 50, 3, WHITE);
+            drawText(renderer, score2, SCREEN_WIDTH/2 - 55, 50, 3, WHITE);
+        }
         
         // Draw freeze overlay
         if (freezeTimer > 0) {
@@ -1362,7 +1561,12 @@ private:
         SDL_RenderFillRect(renderer, &gameOverRect);
         
         // Draw winner text
-        std::string winner = (player1Score > player2Score) ? "PLAYER 1 WINS!" : "PLAYER 2 WINS!";
+        std::string winner;
+        if (gameMode == "2_human_vs_computer") {
+            winner = (player1Score > player2Score) ? "HUMANS WIN!" : "COMPUTER WINS!";
+        } else {
+            winner = (player1Score > player2Score) ? "PLAYER 1 WINS!" : "PLAYER 2 WINS!";
+        }
         int winnerX = SCREEN_WIDTH/2 - (winner.length() * 5 * 3) / 2;
         drawText(renderer, winner, winnerX, SCREEN_HEIGHT/2 - 50, 3, GOLD);
         
@@ -1389,6 +1593,42 @@ private:
         }
         
         // Draw back instruction
+        drawText(renderer, "ESC: BACK TO MENU", SCREEN_WIDTH/2 - 100, SCREEN_HEIGHT - 100, 2, GOLD);
+    }
+    
+    void drawPowerUpSelection() {
+        // Draw background
+        SDL_SetRenderDrawColor(renderer, BLACK.r, BLACK.g, BLACK.b, BLACK.a);
+        SDL_RenderClear(renderer);
+        
+        // Draw stars
+        for (const auto& star : stars) {
+            star.draw(renderer);
+        }
+        
+        // Draw title
+        drawText(renderer, "SELECT POWERUP FOR TEST MODE", SCREEN_WIDTH/2 - 200, 100, 3, ORANGE);
+        
+        // Draw powerup options
+        std::vector<std::pair<std::string, Color>> powerUpOptions = {
+            {"1. SPEED BOOST", CYAN},
+            {"2. PADDLE GROW", GREEN},
+            {"3. PADDLE SHRINK", RED},
+            {"4. MULTI BALL", PURPLE},
+            {"5. SHIELD", GOLD},
+            {"6. FREEZE", BLUE},
+            {"7. LASER", ORANGE},
+            {"8. MAGNET", PINK}
+        };
+        
+        int y = 200;
+        for (const auto& option : powerUpOptions) {
+            int textX = SCREEN_WIDTH/2 - (option.first.length() * 5 * 2) / 2;
+            drawText(renderer, option.first, textX, y, 2, option.second);
+            y += 50;
+        }
+        
+        // Draw instructions
         drawText(renderer, "ESC: BACK TO MENU", SCREEN_WIDTH/2 - 100, SCREEN_HEIGHT - 100, 2, GOLD);
     }
     
