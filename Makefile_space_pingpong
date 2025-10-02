@@ -1,0 +1,40 @@
+# Makefile cho Space Ping Pong SDL3
+CXX = g++
+TARGET = space_pingpong_sdl3
+SOURCES = space_pingpong_sdl3.cpp
+OBJECTS = $(SOURCES:.cpp=.o)
+
+# Đường dẫn SDL3 (64-bit)
+SDL_INCLUDE = -I"SDL3-devel-3.2.22-mingw/SDL3-3.2.22/x86_64-w64-mingw32/include"
+SDL_LIB = -L"SDL3-devel-3.2.22-mingw/SDL3-3.2.22/x86_64-w64-mingw32/lib"
+SDL_LIBS = -lSDL3
+
+# Flags
+CXXFLAGS = -std=c++17 -Wall -Wextra
+
+# Default target
+all: $(TARGET)
+
+# Biên dịch
+$(TARGET): $(OBJECTS)
+	$(CXX) $(CXXFLAGS) $(SDL_INCLUDE) $(SDL_LIB) $(OBJECTS) $(SDL_LIBS) -o $(TARGET).exe
+
+# Compile individual object files
+%.o: %.cpp
+	$(CXX) $(CXXFLAGS) $(SDL_INCLUDE) -c $< -o $@
+
+# Chạy chương trình
+run: $(TARGET)
+	./$(TARGET).exe
+
+# Dọn dẹp
+clean:
+	powershell -Command "Remove-Item *.o -ErrorAction SilentlyContinue"
+	powershell -Command "Remove-Item $(TARGET).exe -ErrorAction SilentlyContinue"
+	@echo "Clean completed"
+
+# Copy DLL
+dll:
+	powershell -Command "Copy-Item 'SDL3-devel-3.2.22-mingw\SDL3-3.2.22\x86_64-w64-mingw32\bin\SDL3.dll' -Destination '.'"
+
+.PHONY: run clean dll
